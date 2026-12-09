@@ -28,3 +28,11 @@ A plain script, no AI tokens, that copies new events from `pixel.db` / `outbox.j
 
 ## Public and private
 This folder exists in both `pixels-shop-private` (everything) and `pixels-shop-public` (finished, safe-to-show files only: the room and this README). Never publish `state.json`, `pixel.db`, `diary.md`, `inbox/` or `outbox.jsonl`.
+
+## Watching Pixel (no terminal needed)
+
+- Live log: http://127.0.0.1:8765/log.html (his thinking, decisions, meters)
+- Daily markdown journal: the `journal` folder. Open this folder as an Obsidian vault to read it like notes.
+- Everything else he writes: `diary.md`, `outbox.jsonl`, `creations/`, `letters/`.
+- He finds his own model server (Hermes' or Ollama's) automatically; nothing to configure.
+- Local home on the laptop: `C:\Users\brade\Pixels free time` (not synced to OneDrive).
