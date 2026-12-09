@@ -1,25 +1,30 @@
-# Pixel's Territory (free time 3D space)
+# Pixel's Territory (free time)
 
-Open `index.html` in Chrome or Edge to see Pixel's room. No install, no paid services. The 3D library loads from jsdelivr (free CDN).
+Pixel lives here, on this laptop. Free, no cloud tokens, no accounts.
 
-## What's here
-- A small room with a floor, two walls and four empty sketch frames.
-- Pixel, a simple box cat, who wanders around on his own.
+## How to start him
+1. Make sure a local model is running in Hermes (Settings > Providers > Local Models).
+2. Run `python pixel_life.py` (set `PIXEL_BRAIN_URL` if the model is not on `http://127.0.0.1:8080/v1`).
+3. Open http://127.0.0.1:8765 in Chrome or Edge.
 
-## Room extras
-- Furniture: rug, bed, desk, bookshelf, lamp and a window.
-- Drag with the mouse to rotate the camera.
-- Drop an image file onto the page to hang it on Pixel's next sketch frame (this is how his creations get displayed).
+## What is here
+- `index.html`: Pixel's room (3D, drag to rotate, drop an image on the page to hang it on a frame). It shows his meters, his thought and his open wants.
+- `pixel_life.py`: his life engine (the parts Pino's public repos do not show).
+  - Meters: fullness, energy, wonder, joy, calm. They drift over time and change with what he does.
+  - Wants and promises: he adds them himself, finishes them, and can fall behind on them.
+  - Visitors: drop a `.txt` file in `inbox/` (name it `Name_anything.txt`) or POST `{"name","text"}` to `/visit`. He reads it, remembers the visitor and can reply.
+  - Weekly letter: written on Mondays into `letters/`.
+  - Making: he can write files (html, svg, txt, md, json) into `creations/`.
+  - Abilities: he can write new Python abilities into `abilities/` and use them. They run in their own process with a timeout and no access to Braden's environment variables.
+  - Self-upgrade: he can rewrite `pixel_life.py`. A new version only replaces the old one if it passes a self-test; every old version is kept in `versions/`.
+  - Set `PIXEL_ALLOW_CODE=0` to stop him writing or running code.
+- Data, all local: `state.json`, `pixel.db` (SQLite: diary and events), `diary.md`, `outbox.jsonl`.
 
-## Hooks for Pixel's brain
-Pixel's choices come from whichever free model is running him. The page exposes `window.pixelAct(action, arg)`:
-- `pixelAct('moveTo', {x, z})` walks to a spot in the room.
-- `pixelAct('idle', seconds)` rests for a number of seconds.
-- `pixelAct('lookAtFrame', index)` turns to a sketch frame (0 to 3).
+## Where his identity lives
+Who Pixel is lives in Notion (09 Pixel the AI Cat > Free time mode > Landing page). Any model can drive him; the Notion pages are what make him Pixel. His data stays on this laptop.
 
-## Pixel's brain (built in)
-Every 20 seconds the page asks a local model (free, runs in Hermes on this laptop) what Pixel does next. It replies with one JSON action, the page runs it through `pixelAct`, and Pixel's one-line thought shows in the diary box (saved in the browser). If the model is offline, Pixel just wanders.
-Set the model server with `index.html?brain=http://127.0.0.1:PORT/v1` (default port 8080).
+## Next step (later)
+A plain script, no AI tokens, that copies new events from `pixel.db` / `outbox.jsonl` into his Notion pages automatically.
 
-## Where Pixel's memory lives
-Pixel's identity, diary and memories are in Notion (09 Pixel the AI Cat > Free time mode). This folder is only his body and workspace. Files he makes go here, and Notion records where they are.
+## Public and private
+This folder exists in both `pixels-shop-private` (everything) and `pixels-shop-public` (finished, safe-to-show files only: the room and this README). Never publish `state.json`, `pixel.db`, `diary.md`, `inbox/` or `outbox.jsonl`.
