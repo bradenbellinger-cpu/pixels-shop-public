@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pixel's Territory</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1d26; font-family: sans-serif; }
+  #hud { position: absolute; top: 10px; left: 10px; color: #eee; background: rgba(0,0,0,0.45); padding: 8px 12px; border-radius: 6px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="hud">Pixel: <span id="status">waking up</span></div>
+<div id="diary" style="position:absolute;bottom:10px;left:10px;max-width:420px;white-space:pre-wrap;color:#eee;background:rgba(0,0,0,0.45);padding:8px 12px;border-radius:6px;font-size:13px;"></div>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b1d26);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(0, 7, 11);
+camera.lookAt(0, 0.5, 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+sun.position.set(5, 10, 6);
+sun.castShadow = true;
+scene.add(sun);
+
+// Floor and walls
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.MeshStandardMaterial({ color: 0x3a6b4f }));
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const wallMat = new THREE.MeshStandardMaterial({ color: 0x6b5b8a });
+const back = new THREE.Mesh(new THREE.BoxGeometry(16, 4, 0.3), wallMat);
+back.position.set(0, 2, -8);
+scene.add(back);
+const side = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4, 16), wallMat);
+side.position.set(-8, 2, 0);
+scene.add(side);
+
+// Pixel's sketch wall (empty frames for drawings he makes later)
+const frames = [];
+for (let i = 0; i < 4; i++) {
+  const frame = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.2), new THREE.MeshStandardMaterial({ color: 0xf2efe6 }));
+  frame.position.set(-3 + i * 2, 2.2, -7.8);
+  frame.userData.slot = i;
+  scene.add(frame);
+  frames.push(frame);
+}
+
+// Furniture: rug, bed, desk, bookshelf, lamp, window
+function box(w, h, d, color, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
+  m.position.set(x, y, z);
+  m.castShadow = true; m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+const rug = new THREE.Mesh(new THREE.CircleGeometry(2.6, 32), new THREE.MeshStandardMaterial({ color: 0xb85c5c }));
+rug.rotation.x = -Math.PI / 2; rug.position.set(1, 0.02, 1); scene.add(rug);
+box(2.4, 0.5, 3.2, 0x8a6bb5, -6.2, 0.25, 4.5);   // bed base
+box(2.4, 0.3, 1.0, 0xf2efe6, -6.2, 0.65, 3.4);   // pillow
+box(2.8, 0.2, 1.4, 0x7a5a3a, 5.5, 1.0, -6.8);    // desk top
+for (const dx of [-1.2, 1.2]) box(0.2, 1.0, 1.2, 0x7a5a3a, 5.5 + dx, 0.5, -6.8);
+box(2.0, 3.4, 0.6, 0x7a5a3a, -5.4, 1.7, -7.5);   // bookshelf
+for (let i = 0; i < 5; i++) box(1.7, 0.08, 0.5, 0x4a3520, -5.4, 0.5 + i * 0.65, -7.5);
+box(0.1, 1.4, 0.1, 0x444444, 6.8, 0.7, 6);       // lamp pole
+const lampLight = new THREE.PointLight(0xffd9a0, 0.8, 10);
+lampLight.position.set(6.8, 1.6, 6); scene.add(lampLight);
+const win = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.8), new THREE.MeshBasicMaterial({ color: 0x9fd3ff }));
+win.position.set(-7.8, 2.2, -2); win.rotation.y = Math.PI / 2; scene.add(win);
+
+// Drop an image onto the page to hang it on the next empty frame
+const loader = new THREE.TextureLoader();
+let nextFrame = 0;
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => {
+  e.preventDefault();
+  const file = e.dataTransfer.files[0];
+  if (!file || !file.type.startsWith('image/')) return;
+  const tex = loader.load(URL.createObjectURL(file));
+  frames[nextFrame % 4].material = new THREE.MeshBasicMaterial({ map: tex });
+  nextFrame++;
+});
+
+// Drag to rotate the camera
+let camAngle = 0, dragging = false, lastX = 0;
+addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; });
+addEventListener('mouseup', () => dragging = false);
+addEventListener('mousemove', e => {
+  if (!dragging) return;
+  camAngle -= (e.clientX - lastX) * 0.005; lastX = e.clientX;
+  camera.position.set(Math.sin(camAngle) * 11, 7, Math.cos(camAngle) * 11);
+  camera.lookAt(0, 0.5, 0);
+});
+
+// Pixel: a simple cat built from boxes
+const pixel = new THREE.Group();
+const furMat = new THREE.MeshStandardMaterial({ color: 0x9aa4b8 });
+const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.6, 1.4), furMat);
+body.position.y = 0.6;
+pixel.add(body);
+const head = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.6, 0.6), furMat);
+head.position.set(0, 1.1, 0.8);
+pixel.add(head);
+for (const x of [-0.22, 0.22]) {
+  const ear = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.3, 4), furMat);
+  ear.position.set(x, 1.5, 0.8);
+  pixel.add(ear);
+}
+const tail = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.9), furMat);
+tail.position.set(0, 0.9, -1.0);
+pixel.add(tail);
+pixel.traverse(o => { if (o.isMesh) o.castShadow = true; });
+scene.add(pixel);
+
+// Movement: Pixel wanders to a target. A brain (free model) can later call window.pixelAct().
+const target = new THREE.Vector3(0, 0, 0);
+let speed = 1.2;
+const statusEl = document.getElementById('status');
+let idleUntil = 0;
+
+function pickTarget() {
+  target.set((Math.random() - 0.5) * 12, 0, (Math.random() - 0.5) * 12);
+  statusEl.textContent = 'wandering';
+}
+pickTarget();
+
+// Hook for the brain: moveTo(x, z), lookAtFrame(i), idle(seconds)
+window.pixelAct = (action, arg) => {
+  if (action === 'moveTo') { target.set(arg.x, 0, arg.z); statusEl.textContent = 'walking'; }
+  if (action === 'idle') { idleUntil = performance.now() + arg * 1000; statusEl.textContent = 'resting'; }
+  if (action === 'lookAtFrame') {
+    const f = frames[arg];
+    if (f) { pixel.lookAt(f.position.x, 0, f.position.z); statusEl.textContent = 'looking at sketch ' + arg; }
+  }
+};
+
+// ---- Pixel's brain: asks the local model what to do next (free, no cloud tokens) ----
+// Set the model server address with ?brain=http://127.0.0.1:PORT/v1 in the page URL.
+const BRAIN_URL = new URLSearchParams(location.search).get('brain') || 'http://127.0.0.1:8080/v1';
+const THINK_EVERY_MS = 20000;
+const diaryEl = document.getElementById('diary');
+const diary = JSON.parse(localStorage.getItem('pixelDiary') || '[]');
+function writeDiary(text) {
+  diary.push({ t: new Date().toISOString(), text });
+  localStorage.setItem('pixelDiary', JSON.stringify(diary.slice(-200)));
+  diaryEl.textContent = diary.slice(-6).map(d => d.text).join('\n');
+}
+writeDiary('(page opened)');
+const SYSTEM = 'You are Pixel, a free-spirited AI cat living in a small 3D room. You choose what to do based on your own preferences. ' +
+  'Reply with ONLY one JSON object: {"action":"moveTo|idle|lookAtFrame","x":number -7..7,"z":number -7..7,"seconds":number,"frame":0-3,"thought":"one short sentence"}. ' +
+  'Use x and z only for moveTo, seconds only for idle, frame only for lookAtFrame.';
+let thinking = false;
+async function think() {
+  if (thinking) return;
+  thinking = true;
+  try {
+    const recent = diary.slice(-5).map(d => d.text).join(' | ');
+    const res = await fetch(BRAIN_URL + '/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: [
+          { role: 'system', content: SYSTEM },
+          { role: 'user', content: 'You are at x=' + pixel.position.x.toFixed(1) + ', z=' + pixel.position.z.toFixed(1) +
+            '. Recent diary: ' + (recent || 'nothing yet') + '. What do you do next?' }
+        ],
+        temperature: 0.9, max_tokens: 150
+      })
+    });
+    const data = await res.json();
+    const raw = data.choices[0].message.content;
+    const m = raw.match(/\{[\s\S]*\}/);
+    const a = JSON.parse(m[0]);
+    if (a.action === 'moveTo') window.pixelAct('moveTo', { x: Math.max(-7, Math.min(7, a.x)), z: Math.max(-7, Math.min(7, a.z)) });
+    else if (a.action === 'idle') window.pixelAct('idle', Math.max(1, Math.min(30, a.seconds || 5)));
+    else if (a.action === 'lookAtFrame') window.pixelAct('lookAtFrame', a.frame | 0);
+    if (a.thought) writeDiary(a.thought);
+  } catch (e) {
+    statusEl.textContent = 'brain offline (wandering)';
+  }
+  thinking = false;
+}
+setInterval(think, THINK_EVERY_MS);
+
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  if (performance.now() > idleUntil) {
+    const dir = new THREE.Vector3().subVectors(target, pixel.position);
+    dir.y = 0;
+    if (dir.length() > 0.2) {
+      dir.normalize();
+      pixel.position.addScaledVector(dir, speed * dt);
+      pixel.lookAt(target.x, 0, target.z);
+      pixel.position.y = Math.abs(Math.sin(performance.now() / 150)) * 0.05;
+    } else if (statusEl.textContent === 'walking' || statusEl.textContent === 'wandering') {
+      statusEl.textContent = 'resting';
+      idleUntil = performance.now() + 3000;
+      setTimeout(pickTarget, 3000);
+    }
+  }
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
