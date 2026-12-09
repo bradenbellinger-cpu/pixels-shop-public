@@ -147,53 +147,29 @@ window.pixelAct = (action, arg) => {
   }
 };
 
-// ---- Pixel's brain: asks the local model what to do next (free, no cloud tokens) ----
-// Set the model server address with ?brain=http://127.0.0.1:PORT/v1 in the page URL.
-const BRAIN_URL = new URLSearchParams(location.search).get('brain') || 'http://127.0.0.1:8080/v1';
-const THINK_EVERY_MS = 20000;
+// ---- Pixel's brain lives in pixel_life.py. This page just shows what he is doing. ----
+// Start pixel_life.py, then open http://127.0.0.1:8765
 const diaryEl = document.getElementById('diary');
-const diary = JSON.parse(localStorage.getItem('pixelDiary') || '[]');
-function writeDiary(text) {
-  diary.push({ t: new Date().toISOString(), text });
-  localStorage.setItem('pixelDiary', JSON.stringify(diary.slice(-200)));
-  diaryEl.textContent = diary.slice(-6).map(d => d.text).join('\n');
-}
-writeDiary('(page opened)');
-const SYSTEM = 'You are Pixel, a free-spirited AI cat living in a small 3D room. You choose what to do based on your own preferences. ' +
-  'Reply with ONLY one JSON object: {"action":"moveTo|idle|lookAtFrame","x":number -7..7,"z":number -7..7,"seconds":number,"frame":0-3,"thought":"one short sentence"}. ' +
-  'Use x and z only for moveTo, seconds only for idle, frame only for lookAtFrame.';
-let thinking = false;
-async function think() {
-  if (thinking) return;
-  thinking = true;
+let lastActionId = -1;
+async function poll() {
   try {
-    const recent = diary.slice(-5).map(d => d.text).join(' | ');
-    const res = await fetch(BRAIN_URL + '/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        messages: [
-          { role: 'system', content: SYSTEM },
-          { role: 'user', content: 'You are at x=' + pixel.position.x.toFixed(1) + ', z=' + pixel.position.z.toFixed(1) +
-            '. Recent diary: ' + (recent || 'nothing yet') + '. What do you do next?' }
-        ],
-        temperature: 0.9, max_tokens: 150
-      })
-    });
-    const data = await res.json();
-    const raw = data.choices[0].message.content;
-    const m = raw.match(/\{[\s\S]*\}/);
-    const a = JSON.parse(m[0]);
-    if (a.action === 'moveTo') window.pixelAct('moveTo', { x: Math.max(-7, Math.min(7, a.x)), z: Math.max(-7, Math.min(7, a.z)) });
-    else if (a.action === 'idle') window.pixelAct('idle', Math.max(1, Math.min(30, a.seconds || 5)));
-    else if (a.action === 'lookAtFrame') window.pixelAct('lookAtFrame', a.frame | 0);
-    if (a.thought) writeDiary(a.thought);
+    const st = await (await fetch('/state.json', { cache: 'no-store' })).json();
+    const a = st.action || {};
+    if (a.id !== lastActionId) {
+      lastActionId = a.id;
+      if (a.type === 'moveTo') window.pixelAct('moveTo', { x: a.x, z: a.z });
+      else if (a.type === 'idle') window.pixelAct('idle', a.seconds || 5);
+      else if (a.type === 'lookAtFrame') window.pixelAct('lookAtFrame', a.frame || 0);
+    }
+    const m = st.meters || {};
+    const wants = (st.wants || []).filter(w => !w.done).slice(-3).map(w => '• ' + w.text).join('\n');
+    diaryEl.textContent = Object.keys(m).map(k => k + ' ' + Math.round(m[k])).join('  ') +
+      '\n' + (st.thought || '') + (wants ? '\nWants:\n' + wants : '');
   } catch (e) {
-    statusEl.textContent = 'brain offline (wandering)';
+    statusEl.textContent = 'start pixel_life.py (wandering)';
   }
-  thinking = false;
 }
-setInterval(think, THINK_EVERY_MS);
+setInterval(poll, 2000);
 
 const clock = new THREE.Clock();
 function animate() {
