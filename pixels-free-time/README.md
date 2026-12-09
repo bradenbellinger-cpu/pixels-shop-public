@@ -36,3 +36,9 @@ This folder exists in both `pixels-shop-private` (everything) and `pixels-shop-p
 - Everything else he writes: `diary.md`, `outbox.jsonl`, `creations/`, `letters/`.
 - He finds his own model server (Hermes' or Ollama's) automatically; nothing to configure.
 - Local home on the laptop: `C:\Users\brade\Pixels free time` (not synced to OneDrive).
+
+## Status and next steps (for the next Claude session)
+
+- Pixel's engine runs from this folder; he finds Hermes' llama.cpp or Ollama model automatically. It does NOT yet auto-start at Windows login (Startup shortcut still to add) and the old copy on the OneDrive Desktop should be deleted once confirmed.
+- Next: a plain script (no AI tokens) that syncs `journal/*.md` and `outbox.jsonl` into Pixel's Notion pages (Memory Log, Thoughts and Notes), following Notion rule page 00.2.
+- Rules from Braden: everything free, no Claude tokens for Pixel's operation, use terminal commands rather than screenshots, Hermes only for connecting him to Pixel and troubleshooting, push to both GitHub repos (private has everything, public only customer-facing files).
